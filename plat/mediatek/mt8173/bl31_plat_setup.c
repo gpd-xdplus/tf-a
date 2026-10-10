@@ -97,6 +97,13 @@ entry_point_info_t *bl31_plat_get_next_image_ep_info(uint32_t type)
  * BL2 has flushed this information to memory, so we are guaranteed to pick up
  * good data.
  ******************************************************************************/
+/*******************************************************************************
+ * Where the boot chain leaves BL31's parameter block. TZRAM_BASE (0x100000) is
+ * the address MediaTek's preloader uses for its own hand-over block, so BL31
+ * and any replacement for that block must agree on it.
+ ******************************************************************************/
+#define MTK_PARAMS_BASE		((uintptr_t)TZRAM_BASE)
+
 void bl31_early_platform_setup2(u_register_t arg0, u_register_t arg1,
 				u_register_t arg2, u_register_t arg3)
 {
@@ -106,7 +113,14 @@ void bl31_early_platform_setup2(u_register_t arg0, u_register_t arg1,
 
 	VERBOSE("bl31_setup\n");
 
-	bl31_params_parse_helper(arg0, &bl32_ep_info, &bl33_ep_info);
+	/*
+	 * This SoC is booted by MediaTek's preloader through an AArch64 monitor,
+	 * which does not hand the parameter block over in x0. The chain leaves it
+	 * at a fixed address in TZRAM instead, so read it from there rather than
+	 * trusting arg0 — arg0 is whatever the monitor happened to carry.
+	 */
+	bl31_params_parse_helper((u_register_t)MTK_PARAMS_BASE,
+				 &bl32_ep_info, &bl33_ep_info);
 }
 
 /*******************************************************************************
