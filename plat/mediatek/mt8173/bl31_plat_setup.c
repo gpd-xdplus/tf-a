@@ -112,8 +112,8 @@ void bl31_early_platform_setup2(u_register_t arg0, u_register_t arg1,
 	 * the preloader's own teearg — which LK still reads — so BL31 must not
 	 * parse it. Synthesise the two next-image entry points from the fixed
 	 * addresses this port's patched preloader loads to: BL32 is OP-TEE at the
-	 * TZDRAM base, BL33 is LK. LK finds its teearg at 0x100000 itself, so no
-	 * register arguments are passed to it.
+	 * TZDRAM base, BL33 is LK. LK takes its boot-argument block in r4/r5,
+	 * as the stock monitor passes it.
 	 */
 	SET_PARAM_HEAD(&bl32_ep_info, PARAM_EP, PARAM_VERSION_1, 0);
 	SET_SECURITY_STATE(bl32_ep_info.h.attr, SECURE);
@@ -125,6 +125,8 @@ void bl31_early_platform_setup2(u_register_t arg0, u_register_t arg1,
 	bl33_ep_info.pc = BL33_BASE;
 	bl33_ep_info.spsr = SPSR_MODE32(MODE32_svc, SPSR_T_ARM, SPSR_E_LITTLE,
 					DISABLE_ALL_EXCEPTIONS);
+	bl33_ep_info.args.arg4 = MTK_LK_BOOT_ARG_ADDR;
+	bl33_ep_info.args.arg5 = MTK_LK_BOOT_ARG_SIZE;
 }
 
 /*******************************************************************************

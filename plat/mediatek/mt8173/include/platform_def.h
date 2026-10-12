@@ -107,7 +107,11 @@
  * BL33 is LK.
  */
 #define BL32_BASE		U(0xffc00000)
-#define BL33_BASE		U(0x41d00000)
+#define BL33_BASE		U(0x41e00000)
+
+/* LK boot-argument block the preloader leaves in DRAM, passed in r4/r5 */
+#define MTK_LK_BOOT_ARG_ADDR	U(0x4207f288)
+#define MTK_LK_BOOT_ARG_SIZE	U(0x198)
 
 /*******************************************************************************
  * Platform specific page table and MMU setup constants
