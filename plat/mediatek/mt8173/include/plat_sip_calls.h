@@ -10,8 +10,9 @@
 /*******************************************************************************
  * Plat SiP function constants
  ******************************************************************************/
-#define MTK_PLAT_SIP_NUM_CALLS	7
+#define MTK_PLAT_SIP_NUM_CALLS	8
 
+#define MTK_SIP_KERNEL_BOOT_AARCH32		0x82000200
 #define MTK_SIP_PWR_ON_MTCMOS			0x82000402
 #define MTK_SIP_PWR_OFF_MTCMOS			0x82000403
 #define MTK_SIP_PWR_MTCMOS_SUPPORT		0x82000404

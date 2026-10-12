@@ -5,7 +5,11 @@
  */
 
 #include <common/debug.h>
+#include <arch_helpers.h>
+#include <common/bl_common.h>
 #include <common/runtime_svc.h>
+#include <lib/el3_runtime/context_mgmt.h>
+#include <lib/utils.h>
 #include <lib/mmio.h>
 
 #include <crypt.h>
@@ -67,6 +71,28 @@ static uint64_t mt_sip_pwr_mtcmos_support(void)
 	return MTK_SIP_E_SUCCESS;
 }
 
+/*
+ * LK is AArch32 and boots the AArch64 kernel through this call:
+ * x1 = kernel entry, x2 = DTB, x4 = 1 for a 64-bit kernel. Boot flow only.
+ */
+static bool kernel_booted;
+
+static void boot_kernel64(uint64_t pc, uint64_t dtb)
+{
+	entry_point_info_t ep;
+	unsigned int el = (el_implemented(2U) != EL_IMPL_NONE) ? MODE_EL2 : MODE_EL1;
+
+	SET_PARAM_HEAD(&ep, PARAM_EP, VERSION_1, 0);
+	SET_SECURITY_STATE(ep.h.attr, NON_SECURE);
+	ep.pc = pc;
+	ep.spsr = SPSR_64(el, MODE_SP_ELX, DISABLE_ALL_EXCEPTIONS);
+	zeromem(&ep.args, sizeof(ep.args));
+	ep.args.arg0 = dtb;
+
+	cm_init_my_context(&ep);
+	cm_prepare_el3_exit(NON_SECURE);
+}
+
 uint64_t mediatek_plat_sip_handler(uint32_t smc_fid,
 				   uint64_t x1,
 				   uint64_t x2,
@@ -79,6 +105,14 @@ uint64_t mediatek_plat_sip_handler(uint32_t smc_fid,
 	uint64_t ret;
 
 	switch (smc_fid) {
+	case MTK_SIP_KERNEL_BOOT_AARCH32:
+		if (kernel_booted || x4 != 1U)
+			SMC_RET1(handle, SMC_UNK);
+		kernel_booted = true;
+		boot_kernel64(x1, x2);
+		/* the context now belongs to the kernel; keep its x0 */
+		SMC_RET1(handle, x2);
+
 	case MTK_SIP_PWR_ON_MTCMOS:
 		ret = mt_sip_pwr_on_mtcmos((uint32_t)x1);
 		SMC_RET1(handle, ret);
