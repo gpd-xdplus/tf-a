@@ -97,13 +97,6 @@ entry_point_info_t *bl31_plat_get_next_image_ep_info(uint32_t type)
  * BL2 has flushed this information to memory, so we are guaranteed to pick up
  * good data.
  ******************************************************************************/
-/*******************************************************************************
- * Where the boot chain leaves BL31's parameter block. TZRAM_BASE (0x100000) is
- * the address MediaTek's preloader uses for its own hand-over block, so BL31
- * and any replacement for that block must agree on it.
- ******************************************************************************/
-#define MTK_PARAMS_BASE		((uintptr_t)TZRAM_BASE)
-
 void bl31_early_platform_setup2(u_register_t arg0, u_register_t arg1,
 				u_register_t arg2, u_register_t arg3)
 {
@@ -114,13 +107,24 @@ void bl31_early_platform_setup2(u_register_t arg0, u_register_t arg1,
 	VERBOSE("bl31_setup\n");
 
 	/*
-	 * This SoC is booted by MediaTek's preloader through an AArch64 monitor,
-	 * which does not hand the parameter block over in x0. The chain leaves it
-	 * at a fixed address in TZRAM instead, so read it from there rather than
-	 * trusting arg0 — arg0 is whatever the monitor happened to carry.
+	 * MediaTek's preloader boots this SoC through an AArch64 monitor that
+	 * hands no bl_params block over in x0, and the TZRAM block at 0x100000 is
+	 * the preloader's own teearg — which LK still reads — so BL31 must not
+	 * parse it. Synthesise the two next-image entry points from the fixed
+	 * addresses this port's patched preloader loads to: BL32 is OP-TEE at the
+	 * TZDRAM base, BL33 is LK. LK finds its teearg at 0x100000 itself, so no
+	 * register arguments are passed to it.
 	 */
-	bl31_params_parse_helper((u_register_t)MTK_PARAMS_BASE,
-				 &bl32_ep_info, &bl33_ep_info);
+	SET_PARAM_HEAD(&bl32_ep_info, PARAM_EP, PARAM_VERSION_1, 0);
+	SET_SECURITY_STATE(bl32_ep_info.h.attr, SECURE);
+	bl32_ep_info.pc = BL32_BASE;
+	bl32_ep_info.spsr = SPSR_64(MODE_EL1, MODE_SP_ELX, DISABLE_ALL_EXCEPTIONS);
+
+	SET_PARAM_HEAD(&bl33_ep_info, PARAM_EP, PARAM_VERSION_1, 0);
+	SET_SECURITY_STATE(bl33_ep_info.h.attr, NON_SECURE);
+	bl33_ep_info.pc = BL33_BASE;
+	bl33_ep_info.spsr = SPSR_MODE32(MODE32_svc, SPSR_T_ARM, SPSR_E_LITTLE,
+					DISABLE_ALL_EXCEPTIONS);
 }
 
 /*******************************************************************************

@@ -94,6 +94,21 @@
 #define BL31_LIMIT		(TZRAM_BASE + TZRAM_SIZE)
 #define TZRAM2_LIMIT		(TZRAM2_BASE + TZRAM2_SIZE)
 
+/*
+ * Next-image load addresses this port's patched preloader loads to. BL31
+ * synthesises its hand-over from these because MediaTek's preloader passes no
+ * bl_params block (see bl31_plat_setup.c).
+ *
+ * BL32 is OP-TEE at the secure DRAM base the preloader computes for it:
+ * bldr_load_tee_part loads the tee container LOAD_ADDR_MODE_BACKWARD with a
+ * 0x400000 size, so tee_secmem_start = 4GB - 0x400000 = 0xffc00000 (the DTS
+ * secos-reserved@0xffa00000/0x600000 is that plus the 2MB ATF log buffer below
+ * it). OP-TEE must be linked with CFG_TZDRAM_START=0xffc00000, not 0xffa00000.
+ * BL33 is LK.
+ */
+#define BL32_BASE		U(0xffc00000)
+#define BL33_BASE		U(0x41d00000)
+
 /*******************************************************************************
  * Platform specific page table and MMU setup constants
  ******************************************************************************/
