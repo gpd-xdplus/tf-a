@@ -29,6 +29,11 @@ const mmap_region_t plat_mmap[] = {
 			MT_DEVICE | MT_RW | MT_SECURE),
 	MAP_REGION_FLAT(MTK_DEV_RNG1_BASE, MTK_DEV_RNG1_SIZE,
 			MT_DEVICE | MT_RW | MT_SECURE),
+	/* boot measurement: read what LK loaded, write OP-TEE's record buffer */
+	MAP_REGION_FLAT(0x40000000, 0xBFA00000,
+			MT_MEMORY | MT_RO | MT_NS),
+	MAP_REGION_FLAT(0xFFC00000, 0x400000,
+			MT_MEMORY | MT_RW | MT_SECURE),
 	{ 0 }
 
 };

@@ -17,6 +17,7 @@
 #include <mtk_sip_svc.h>
 #include <plat_sip_calls.h>
 #include <wdt.h>
+#include <xd_vb.h>
 
 /* Authorized secure register list */
 enum {
@@ -109,9 +110,16 @@ uint64_t mediatek_plat_sip_handler(uint32_t smc_fid,
 		if (kernel_booted || x4 != 1U)
 			SMC_RET1(handle, SMC_UNK);
 		kernel_booted = true;
+		xd_vb_measure(x1, x2);
 		boot_kernel64(x1, x2);
 		/* the context now belongs to the kernel; keep its x0 */
 		SMC_RET1(handle, x2);
+
+	case XD_SIP_VB_REGISTER:
+		if (is_caller_non_secure(flags))
+			SMC_RET1(handle, SMC_UNK);
+		ret = xd_vb_register(x1, x2);
+		SMC_RET1(handle, ret);
 
 	case MTK_SIP_PWR_ON_MTCMOS:
 		ret = mt_sip_pwr_on_mtcmos((uint32_t)x1);
