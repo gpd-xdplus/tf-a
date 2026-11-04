@@ -71,5 +71,10 @@ PROGRAMMABLE_RESET_ADDRESS	:=	1
 
 $(eval $(call add_define,MTK_SIP_SET_AUTHORIZED_SECURE_REG_ENABLE))
 
+# Verified boot: 1 refuses, before the jump, a kernel OP-TEE does not accept
+XDVB_ENFORCE		?= 0
+$(eval $(call assert_boolean,XDVB_ENFORCE))
+$(eval $(call add_define,XDVB_ENFORCE))
+
 # Do not enable SVE
 ENABLE_SVE_FOR_NS		:=	0

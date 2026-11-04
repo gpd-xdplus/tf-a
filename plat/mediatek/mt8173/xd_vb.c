@@ -15,7 +15,9 @@
 #include <arch_helpers.h>
 #include <lib/mmio.h>
 
+#include <common/debug.h>
 #include <mtk_sip_svc.h>
+#include <wdt.h>
 #include <xd_vb.h>
 
 /* Normal-world DRAM LK loads into; mapped read-only at EL3 */
@@ -220,3 +222,17 @@ void xd_vb_measure(uint64_t entry, uint64_t dtb)
 	write_cptr_el3(cptr);
 	isb();
 }
+
+#if XDVB_ENFORCE
+void xd_vb_enforce(void)
+{
+	uint64_t r = xd_opteed_fast_call(XDVB_SMC_VERDICT);
+
+	if (r == 0U || r == XDVB_REASON_VERITY_OFF)
+		return;
+	/* Not signed with the owner's key: no jump; the reset reaches the DA */
+	ERROR("xdvb: boot refused, reason %llu\n", (unsigned long long)r);
+	wdt_trigger_reset();
+	panic();
+}
+#endif

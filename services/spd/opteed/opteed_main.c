@@ -59,8 +59,45 @@ struct optee_vectors *optee_vector_table;
 optee_context_t opteed_sp_context[OPTEED_CORE_COUNT];
 uint32_t opteed_rw;
 
+#if XDVB_ENFORCE
+#include <xd_vb.h>
+
+/* Set while BL31 itself waits on a fast call into OP-TEE */
+static bool xd_sync_call;
+
+/*
+ * A fast call into OP-TEE made by BL31, not the normal world: used at LK's
+ * kernel-boot call to ask for the boot verdict before the jump. Returns
+ * OP-TEE's x0, or UINT64_MAX when OP-TEE is not up.
+ */
+uint64_t xd_opteed_fast_call(uint32_t fid)
+{
+	optee_context_t *ctx = &opteed_sp_context[plat_my_core_pos()];
+	gp_regs_t *gp = get_gpregs_ctx(&ctx->cpu_ctx);
+	uint64_t ret;
+	unsigned int i;
+
+	if (optee_vector_table == NULL ||
+	    get_optee_pstate(ctx->state) != OPTEE_PSTATE_ON)
+		return UINT64_MAX;
+	/* The normal world's EL1 state is LK's: keep it for the kernel jump */
+	cm_el1_sysregs_context_save(NON_SECURE);
+	write_ctx_reg(gp, CTX_GPREG_X0, fid);
+	for (i = 1U; i <= 7U; i++)
+		write_ctx_reg(gp, CTX_GPREG_X0 + i * 8U, 0);
+	cm_set_elr_el3(SECURE, (uint64_t)&optee_vector_table->fast_smc_entry);
+	xd_sync_call = true;
+	ret = opteed_synchronous_sp_entry(ctx);
+	xd_sync_call = false;
+	cm_el1_sysregs_context_restore(NON_SECURE);
+	cm_set_next_eret_context(NON_SECURE);
+	return ret;
+}
+#endif
+
 #if OPTEE_ALLOW_SMC_LOAD
 static spinlock_t opteed_lock;
+
 static bool opteed_allow_load;
 /* OP-TEE image loading service UUID */
 DEFINE_SVC_UUID2(optee_image_load_uuid,
@@ -878,6 +915,11 @@ static uintptr_t opteed_smc_handler(uint32_t smc_fid,
 		 * into the non-secure context, save the secure state
 		 * and return to the non-secure state.
 		 */
+#if XDVB_ENFORCE
+		/* A call BL31 made itself: x1 is OP-TEE's x0, back to its caller */
+		if (xd_sync_call)
+			opteed_synchronous_sp_exit(optee_ctx, x1);
+#endif
 		assert(handle == cm_get_context(SECURE));
 #if CTX_INCLUDE_FPREGS || CTX_INCLUDE_SVE_REGS
 		simd_ctx_save(SECURE, false);

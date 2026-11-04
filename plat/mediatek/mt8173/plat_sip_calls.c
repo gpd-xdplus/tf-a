@@ -111,6 +111,7 @@ uint64_t mediatek_plat_sip_handler(uint32_t smc_fid,
 			SMC_RET1(handle, SMC_UNK);
 		kernel_booted = true;
 		xd_vb_measure(x1, x2);
+		xd_vb_enforce();
 		boot_kernel64(x1, x2);
 		/* the context now belongs to the kernel; keep its x0 */
 		SMC_RET1(handle, x2);

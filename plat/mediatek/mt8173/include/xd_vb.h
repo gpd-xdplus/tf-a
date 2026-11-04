@@ -47,4 +47,20 @@ struct xdvb_record {
 uint64_t xd_vb_register(uint64_t pa, uint64_t size);
 void xd_vb_measure(uint64_t entry, uint64_t dtb);
 
+/*
+ * OP-TEE's verdict on the measured boot, a fast call made from BL31 (OP-TEE
+ * function 0x5844 of the trusted-OS range). x0: 0 verified, 12 signed with
+ * dm-verity off, any other value a failed check.
+ */
+#define XDVB_SMC_VERDICT	0xB2005844U
+#define XDVB_REASON_VERITY_OFF	12U
+
+#if XDVB_ENFORCE
+uint64_t xd_opteed_fast_call(uint32_t fid);
+/* Refuses (resets) unless OP-TEE accepts the measured boot */
+void xd_vb_enforce(void);
+#else
+static inline void xd_vb_enforce(void) { }
+#endif
+
 #endif /* XD_VB_H */
