@@ -36,9 +36,10 @@
 #define ARMCA15PLL_ISO_EN	(1U << 1)
 #define ARMCA15PLL_EN		(1U << 0)
 
+/* Infra powers down in suspend, as the vendor kernel's own suspend did. */
 const unsigned int spm_flags =
 	SPM_DUALVCORE_PDN_DIS | SPM_PASR_DIS | SPM_DPD_DIS |
-	SPM_CPU_DVS_DIS | SPM_OPT | SPM_INFRA_PDN_DIS;
+	SPM_CPU_DVS_DIS | SPM_OPT;
 
 enum wake_reason_t spm_wake_reason = WR_NONE;
 
