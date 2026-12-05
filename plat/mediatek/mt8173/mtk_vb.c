@@ -18,7 +18,7 @@
 #include <common/debug.h>
 #include <mtk_sip_svc.h>
 #include <wdt.h>
-#include <xd_vb.h>
+#include <mtk_vb.h>
 
 /* Normal-world DRAM LK loads into; mapped read-only at EL3 */
 #define NS_DRAM_BASE		0x40000000ULL
@@ -37,7 +37,7 @@
 #define FDT_NOP			4U
 #define FDT_END			9U
 
-void xd_sha256_blocks(uint32_t state[8], const uint8_t *data, size_t nblocks);
+void mtk_sha256_blocks(uint32_t state[8], const uint8_t *data, size_t nblocks);
 
 static uint64_t vb_buf;
 static uint64_t vb_size;
@@ -58,14 +58,14 @@ static void sha256(const uint8_t *data, size_t len, uint8_t out[32])
 	uint64_t bits = (uint64_t)len * 8U;
 	unsigned int i;
 
-	xd_sha256_blocks(st, data, full);
+	mtk_sha256_blocks(st, data, full);
 	memset(tail, 0, sizeof(tail));
 	memcpy(tail, data + full * 64U, rem);
 	tail[rem] = 0x80;
 	tl = (rem < 56U) ? 64U : 128U;
 	for (i = 0; i < 8U; i++)
 		tail[tl - 1U - i] = (uint8_t)(bits >> (8U * i));
-	xd_sha256_blocks(st, tail, tl / 64U);
+	mtk_sha256_blocks(st, tail, tl / 64U);
 	for (i = 0; i < 8U; i++) {
 		out[4U * i] = (uint8_t)(st[i] >> 24);
 		out[4U * i + 1U] = (uint8_t)(st[i] >> 16);
@@ -153,10 +153,10 @@ static bool fdt_initrd(const uint8_t *fdt, uint32_t size,
 	return have_s && have_e && *end > *start;
 }
 
-uint64_t xd_vb_register(uint64_t pa, uint64_t size)
+uint64_t mtk_vb_register(uint64_t pa, uint64_t size)
 {
 	if (vb_buf != 0U || (pa & 0xFFFU) != 0U ||
-	    size < XDVB_HDR_SIZE + DTB_MAX ||
+	    size < MTK_VB_HDR_SIZE + DTB_MAX ||
 	    pa < TEE_DRAM_BASE || size > TEE_DRAM_END - pa)
 		return MTK_SIP_E_INVALID_PARAM;
 	vb_buf = pa;
@@ -164,9 +164,9 @@ uint64_t xd_vb_register(uint64_t pa, uint64_t size)
 	return MTK_SIP_E_SUCCESS;
 }
 
-void xd_vb_measure(uint64_t entry, uint64_t dtb)
+void mtk_vb_measure(uint64_t entry, uint64_t dtb)
 {
-	struct xdvb_record *r = (struct xdvb_record *)vb_buf;
+	struct mtk_vb_record *r = (struct mtk_vb_record *)vb_buf;
 	const uint8_t *img = (const uint8_t *)entry;
 	const uint8_t *fdt = (const uint8_t *)dtb;
 	uint64_t mark, isz, rs = 0, re = 0, cptr;
@@ -178,60 +178,60 @@ void xd_vb_measure(uint64_t entry, uint64_t dtb)
 	cptr = read_cptr_el3();
 	write_cptr_el3(cptr & ~TFP_BIT);
 	isb();
-	memset(r, 0, XDVB_HDR_SIZE);
+	memset(r, 0, MTK_VB_HDR_SIZE);
 	r->image_pa = entry;
 	r->dtb_pa = dtb;
 
 	if (ns_range_ok(entry, 64U) &&
 	    be32(img + 56) == 0x41524D64U /* "ARM\x64" */) {
-		memcpy(&mark, img + XDVB_IMAGE_LEN_OFF, sizeof(mark));
+		memcpy(&mark, img + MTK_VB_IMAGE_LEN_OFF, sizeof(mark));
 		memcpy(&isz, img + 16, sizeof(isz));
 		r->image_len = (uint32_t)mark;
-		if ((mark >> 32) == XDVB_IMAGE_LEN_MARK &&
+		if ((mark >> 32) == MTK_VB_IMAGE_LEN_MARK &&
 		    r->image_len >= 64U && r->image_len <= isz &&
 		    r->image_len <= IMAGE_MAX &&
 		    ns_range_ok(entry, r->image_len)) {
 			sha256(img, r->image_len, r->image_sha256);
-			r->flags |= XDVB_F_IMAGE;
+			r->flags |= MTK_VB_F_IMAGE;
 		}
 	}
 
 	if (ns_range_ok(dtb, 40U) && be32(fdt) == FDT_MAGIC) {
 		dsz = be32(fdt + 4);
 		if (dsz >= 40U && dsz <= DTB_MAX &&
-		    dsz <= vb_size - XDVB_HDR_SIZE && ns_range_ok(dtb, dsz)) {
-			memcpy((uint8_t *)vb_buf + XDVB_HDR_SIZE, fdt, dsz);
+		    dsz <= vb_size - MTK_VB_HDR_SIZE && ns_range_ok(dtb, dsz)) {
+			memcpy((uint8_t *)vb_buf + MTK_VB_HDR_SIZE, fdt, dsz);
 			r->dtb_len = dsz;
-			fdt = (const uint8_t *)vb_buf + XDVB_HDR_SIZE;
+			fdt = (const uint8_t *)vb_buf + MTK_VB_HDR_SIZE;
 			sha256(fdt, dsz, r->dtb_sha256);
-			r->flags |= XDVB_F_DTB;
+			r->flags |= MTK_VB_F_DTB;
 			if (fdt_initrd(fdt, dsz, &rs, &re) &&
 			    ns_range_ok(rs, re - rs)) {
 				r->rd_pa = rs;
 				r->rd_len = re - rs;
 				sha256((const uint8_t *)rs, re - rs,
 				       r->rd_sha256);
-				r->flags |= XDVB_F_RAMDISK;
+				r->flags |= MTK_VB_F_RAMDISK;
 			}
 		}
 	}
 
-	r->version = XDVB_VERSION;
-	r->magic = XDVB_MAGIC;
-	flush_dcache_range(vb_buf, XDVB_HDR_SIZE + r->dtb_len);
+	r->version = MTK_VB_VERSION;
+	r->magic = MTK_VB_MAGIC;
+	flush_dcache_range(vb_buf, MTK_VB_HDR_SIZE + r->dtb_len);
 	write_cptr_el3(cptr);
 	isb();
 }
 
-#if XDVB_ENFORCE
-void xd_vb_enforce(void)
+#if MTK_VB_ENFORCE
+void mtk_vb_enforce(void)
 {
-	uint64_t r = xd_opteed_fast_call(XDVB_SMC_VERDICT);
+	uint64_t r = opteed_fast_call(MTK_VB_SMC_VERDICT);
 
-	if (r == 0U || r == XDVB_REASON_VERITY_OFF)
+	if (r == 0U || r == MTK_VB_REASON_VERITY_OFF)
 		return;
 	/* Not signed with the owner's key: no jump; the reset reaches the DA */
-	ERROR("xdvb: boot refused, reason %llu\n", (unsigned long long)r);
+	ERROR("mtk_vb: boot refused, reason %llu\n", (unsigned long long)r);
 	wdt_trigger_reset();
 	panic();
 }

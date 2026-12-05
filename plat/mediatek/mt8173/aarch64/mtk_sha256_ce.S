@@ -7,11 +7,11 @@
 
 	.arch	armv8-a+crypto
 
-/* void xd_sha256_blocks(uint32_t state[8], const uint8_t *data, size_t nblocks) */
-	.globl	xd_sha256_blocks
-func xd_sha256_blocks
+/* void mtk_sha256_blocks(uint32_t state[8], const uint8_t *data, size_t nblocks) */
+	.globl	mtk_sha256_blocks
+func mtk_sha256_blocks
 	cbz	x2, 2f
-	adr	x8, xd_sha256_k
+	adr	x8, mtk_sha256_k
 	ld1	{v16.4s-v19.4s}, [x8], #64
 	ld1	{v20.4s-v23.4s}, [x8], #64
 	ld1	{v24.4s-v27.4s}, [x8], #64
@@ -118,11 +118,11 @@ func xd_sha256_blocks
 	b.ne	1b
 	st1	{v0.4s, v1.4s}, [x0]
 2:	ret
-endfunc xd_sha256_blocks
+endfunc mtk_sha256_blocks
 
-	.section .rodata.xd_sha256_k, "a"
+	.section .rodata.mtk_sha256_k, "a"
 	.align	4
-xd_sha256_k:
+mtk_sha256_k:
 	.word	0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5
 	.word	0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5
 	.word	0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3

@@ -59,18 +59,18 @@ struct optee_vectors *optee_vector_table;
 optee_context_t opteed_sp_context[OPTEED_CORE_COUNT];
 uint32_t opteed_rw;
 
-#if XDVB_ENFORCE
-#include <xd_vb.h>
+#if MTK_VB_ENFORCE
+#include <mtk_vb.h>
 
 /* Set while BL31 itself waits on a fast call into OP-TEE */
-static bool xd_sync_call;
+static bool opteed_sync_fast_call;
 
 /*
  * A fast call into OP-TEE made by BL31, not the normal world: used at LK's
  * kernel-boot call to ask for the boot verdict before the jump. Returns
  * OP-TEE's x0, or UINT64_MAX when OP-TEE is not up.
  */
-uint64_t xd_opteed_fast_call(uint32_t fid)
+uint64_t opteed_fast_call(uint32_t fid)
 {
 	optee_context_t *ctx = &opteed_sp_context[plat_my_core_pos()];
 	gp_regs_t *gp = get_gpregs_ctx(&ctx->cpu_ctx);
@@ -86,9 +86,9 @@ uint64_t xd_opteed_fast_call(uint32_t fid)
 	for (i = 1U; i <= 7U; i++)
 		write_ctx_reg(gp, CTX_GPREG_X0 + i * 8U, 0);
 	cm_set_elr_el3(SECURE, (uint64_t)&optee_vector_table->fast_smc_entry);
-	xd_sync_call = true;
+	opteed_sync_fast_call = true;
 	ret = opteed_synchronous_sp_entry(ctx);
-	xd_sync_call = false;
+	opteed_sync_fast_call = false;
 	cm_el1_sysregs_context_restore(NON_SECURE);
 	cm_set_next_eret_context(NON_SECURE);
 	return ret;
@@ -915,9 +915,9 @@ static uintptr_t opteed_smc_handler(uint32_t smc_fid,
 		 * into the non-secure context, save the secure state
 		 * and return to the non-secure state.
 		 */
-#if XDVB_ENFORCE
+#if MTK_VB_ENFORCE
 		/* A call BL31 made itself: x1 is OP-TEE's x0, back to its caller */
-		if (xd_sync_call)
+		if (opteed_sync_fast_call)
 			opteed_synchronous_sp_exit(optee_ctx, x1);
 #endif
 		assert(handle == cm_get_context(SECURE));

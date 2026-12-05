@@ -55,8 +55,8 @@ BL31_SOURCES		+=	common/desc_image_load.c			\
 				${MTK_PLAT_SOC}/drivers/wdt/wdt.c		\
 				${MTK_PLAT_SOC}/plat_pm.c			\
 				${MTK_PLAT_SOC}/plat_sip_calls.c		\
-				${MTK_PLAT_SOC}/xd_vb.c			\
-				${MTK_PLAT_SOC}/aarch64/xd_sha256_ce.S	\
+				${MTK_PLAT_SOC}/mtk_vb.c			\
+				${MTK_PLAT_SOC}/aarch64/mtk_sha256_ce.S	\
 				${MTK_PLAT_SOC}/plat_topology.c			\
 				${MTK_PLAT_SOC}/power_tracer.c			\
 				${MTK_PLAT_SOC}/scu.c
@@ -72,9 +72,9 @@ PROGRAMMABLE_RESET_ADDRESS	:=	1
 $(eval $(call add_define,MTK_SIP_SET_AUTHORIZED_SECURE_REG_ENABLE))
 
 # Verified boot: 1 refuses, before the jump, a kernel OP-TEE does not accept
-XDVB_ENFORCE		?= 0
-$(eval $(call assert_boolean,XDVB_ENFORCE))
-$(eval $(call add_define,XDVB_ENFORCE))
+MTK_VB_ENFORCE		?= 0
+$(eval $(call assert_boolean,MTK_VB_ENFORCE))
+$(eval $(call add_define,MTK_VB_ENFORCE))
 
 # Do not enable SVE
 ENABLE_SVE_FOR_NS		:=	0
